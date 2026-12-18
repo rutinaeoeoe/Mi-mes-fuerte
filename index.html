@@ -24,7 +24,7 @@ input[type=checkbox]:checked{background:var(--ok);border-color:var(--ok)}input[t
 .ph{display:grid;grid-template-columns:1fr 1fr;gap:12px}.slot{background:var(--card);border:2px dashed var(--pk);border-radius:22px;padding:12px;text-align:center}
 .slot img{width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:14px;display:block;margin-bottom:8px}.slot b{display:block;font-weight:500;font-size:17px;margin-bottom:8px}
 .slot label{display:inline-block;background:var(--pk);color:#fff;border-radius:99px;padding:8px 16px;font-size:15px;cursor:pointer}
-.note{font-size:14px;color:var(--mut)}.rest{background:var(--card);border-radius:22px;padding:16px;color:var(--mut);font-size:16px;margin-top:6px}
+.del{margin-top:8px;background:none;border:1px solid var(--bd);color:var(--mut);border-radius:99px;padding:6px 14px;font:inherit;font-size:14px}.note{font-size:14px;color:var(--mut)}.rest{background:var(--card);border-radius:22px;padding:16px;color:var(--mut);font-size:16px;margin-top:6px}
 </style></head><body><main>
 <h1>Mi mes fuerte 🎀</h1>
 <p class="sub">2,000 kcal al día · proteína 110 g · 58 kg · 1.60 m</p>
@@ -95,13 +95,20 @@ function render(){
  $("v").querySelectorAll("[data-d]").forEach(b=>b.onclick=()=>{day=b.dataset.d;render()});
  $("v").querySelectorAll("input[data-k]").forEach(c=>{c.checked=!!S[wk][c.dataset.k];c.onchange=()=>{S[wk][c.dataset.k]=c.checked;save(wk);render()}});
  if(tab=="a")slots()}
-async function apiSave(w){try{const r=await fetch("/api/store?k=checks"),j=r.ok?await r.json():{};j["w"+w]=S[w];j._p=Object.assign(j._p||{},PT);await fetch("/api/store?k=checks",{method:"POST",body:JSON.stringify(j)})}catch(e){}}
+async function apiSave(w,rm){try{const r=await fetch("/api/store?k=checks"),j=r.ok?await r.json():{};j["w"+w]=S[w];j._p=Object.assign(j._p||{},PT);if(rm)delete j._p[rm];await fetch("/api/store?k=checks",{method:"POST",body:JSON.stringify(j)})}catch(e){}}
 function save(w){ls("c"+w,S[w]);if(db)db.doc("plan/w"+w).set(S[w]).catch(()=>{});else if(API)apiSave(w)}
 function slots(){
- $("ph").innerHTML=SL.map(s=>`<div class="slot"><b>${s[1]}</b>${P[s[0]]?`<img alt="${s[1]}" src="${P[s[0]]}">`:""}<label>${P[s[0]]?"Cambiar foto":"Subir foto"}<input type="file" accept="image/*" hidden data-s="${s[0]}"></label></div>`).join("");
+ $("ph").innerHTML=SL.map(s=>`<div class="slot"><b>${s[1]}</b>${P[s[0]]?`<img alt="${s[1]}" src="${P[s[0]]}">`:""}<label>${P[s[0]]?"Cambiar foto":"Subir foto"}<input type="file" accept="image/*" hidden data-s="${s[0]}"></label>${P[s[0]]?`<br><button class="del" data-x="${s[0]}">Eliminar foto</button>`:""}</div>`).join("");
+ $("ph").querySelectorAll(".del").forEach(b=>b.onclick=()=>del(b));
  $("ph").querySelectorAll("input").forEach(i=>i.onchange=()=>up(i));
  if(db&&!assets)$("phnote").textContent="Para guardar fotos en todos tus dispositivos, abre el enlace con acceso de edición."}
 function shrink(f){return new Promise((ok,no)=>{const im=new Image();im.onload=()=>{const r=Math.min(1,900/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=im.width*r;c.height=im.height*r;c.getContext("2d").drawImage(im,0,0,c.width,c.height);c.toBlob(b=>b?ok(b):no(),"image/jpeg",.82)};im.onerror=no;im.src=URL.createObjectURL(f)})}
+function del(b){if(b.dataset.s!="1"){b.dataset.s="1";b.textContent="¿Seguro? Toca otra vez";setTimeout(()=>{if(b.isConnected){b.dataset.s="";b.textContent="Eliminar foto"}},4000);return}
+ const s=b.dataset.x;b.disabled=true;
+ (async()=>{try{
+  if(db){await db.doc("plan/ph_"+s).delete()}
+  else if(API){const r=await fetch("/api/store?k=photo_"+s,{method:"POST",body:new Blob([])});if(!r.ok)throw 1;delete PT[s];await apiSave(1,s)}
+  delete P[s];ls("ph",P);slots()}catch(e){b.disabled=false;$("phnote").textContent="No se pudo eliminar la foto. Intenta de nuevo."}})()}
 async function up(i){const f=i.files[0];if(!f)return;const s=i.dataset.s;
  try{const b=await shrink(f);
   if(assets&&db){const r=await assets.upload(b);P[s]=r.url;await db.doc("plan/ph_"+s).set({url:r.url})}
